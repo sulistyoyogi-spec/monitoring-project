@@ -1,9 +1,9 @@
-import Image from "next/image";
 import { auth, signOut } from "@/auth";
 import { revalidatePath } from "next/cache";
 import DashboardClient, { type DashboardRow, type Forecast } from "@/app/dashboard-client";
 import SyncButton from "@/app/sync-button";
 import { GET as syncFromDrive } from "@/app/api/cron/sync/route";
+import MonitorShell from "@/app/monitor-shell";
 
 type ApiRow = DashboardRow & { payload: Record<string, unknown> };
 async function query(path: string) {
@@ -34,14 +34,11 @@ export default async function Dashboard() {
     revalidatePath("/");
   }
   const [summary] = await query("monitor_summary?id=eq.current&select=payload"), rows = await queryAll("project_rows?select=id,code,project,customer,pc,status,risk,delivery_target,payload&order=delivery_target.asc.nullslast"), s = summary?.payload ?? {}, now = new Date(), fmtWib = (v: unknown) => new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(new Date(String(v))).replace(/:/g, ".") + " WIB", forecasts: Forecast[] = Array.isArray(s.forecasts) ? s.forecasts.filter((item: unknown): item is Forecast => Boolean(item) && typeof item === "object" && typeof (item as Forecast).label === "string" && Number.isFinite(Number((item as Forecast).production)) && Number.isFinite(Number((item as Forecast).spk)) && Number.isFinite(Number((item as Forecast).approval))).map((item: Forecast) => ({ ...item, year: Number(item.year) })).slice(0, 6) : [];
-  return <main className="dashboard-main">
+  return <main className="dashboard-main monitor-main">
     <header className="topbar dashboard-topbar">
-      <div className="dashboard-brand">
-        <div className="dashboard-logo"><Image src="/logo-simetri.png" width={82} height={82} alt="Logo Simetri" priority /></div>
-        <div className="dashboard-title"><p className="eyebrow">OPERASIONAL PROYEK · {now.getFullYear()}</p><h1>Monitoring Project</h1><p className="updated">{rows.length.toLocaleString("id-ID")} baris dibaca · sumber diperbarui {s.generatedAt ? fmtWib(s.generatedAt) : "belum tersedia"}</p></div>
-      </div>
+      <div className="monitor-brand"><svg width="0" height="0" aria-hidden="true"><filter id="monitor-remove-blue" colorInterpolationFilters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  2 1 -2 0 0"/></filter></svg><img src="/simetri-banner.png" alt="Simetri – Empowering the World"/><span>{rows.length.toLocaleString("id-ID")} baris · {s.generatedAt ? fmtWib(s.generatedAt) : "belum tersedia"}</span></div>
       <div className="actions"><span className="dashboard-account">{session?.user?.email || ""}</span>{isAdmin ? <SyncButton action={refresh} /> : <a className="refresh" href="/">↻ Refresh</a>}<form action={async () => { "use server"; await signOut({ redirectTo: "/login" }); }}><button className="logout">Keluar</button></form></div>
     </header>
-    <DashboardClient rows={rows} forecasts={forecasts} summary={s} userEmail="" detailBase="/project" />
+    <MonitorShell rows={rows} forecasts={forecasts}><DashboardClient rows={rows} forecasts={forecasts} summary={s} userEmail="" detailBase="/project" /></MonitorShell>
   </main>;
 }
