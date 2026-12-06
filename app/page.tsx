@@ -39,6 +39,6 @@ export default async function Dashboard() {
       <div className="monitor-brand"><svg width="0" height="0" aria-hidden="true"><filter id="monitor-remove-blue" colorInterpolationFilters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  2 1 -2 0 0"/></filter></svg><img src="/simetri-banner.png" alt="Simetri – Empowering the World"/></div>
       <div className="header-right"><div className="actions"><span className="dashboard-account">{session?.user?.email || ""}</span>{isAdmin ? <SyncButton action={refresh} /> : <a className="refresh" href="/">↻ Refresh</a>}<form action={async () => { "use server"; await signOut({ redirectTo: "/login" }); }}><button className="logout">Keluar</button></form></div><span className="sync-meta">{rows.length.toLocaleString("id-ID")} baris · {s.generatedAt ? fmtWib(s.generatedAt) : "belum tersedia"}</span></div>
     </header>
-    <MonitorShell rows={rows} forecasts={forecasts}><DashboardClient rows={rows} forecasts={forecasts} summary={s} userEmail="" detailBase="/project" /></MonitorShell>
+    <MonitorShell rows={rows} forecasts={forecasts} annualForecasts={Array.isArray(s.annualForecasts) ? s.annualForecasts.filter((entry: {year?:unknown}) => Number(entry?.year) >= Number(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Jakarta",year:"numeric"}).format(now))) : []}><DashboardClient rows={rows} forecasts={forecasts} summary={s} userEmail="" detailBase="/project" /></MonitorShell>
   </main>;
 }

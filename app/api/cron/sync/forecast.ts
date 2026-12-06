@@ -62,3 +62,40 @@ export function forecastFromWorkbook(book: XLSX.WorkBook, now = new Date()) {
     return [{ year: year!, month, label, production: money(cell(3, column)) + money(cell(4, column)), spk: money(cell(5, column)), approval: money(cell(6, column)) }];
   }).sort((a, b) => a.year - b.year || a.month - b.month);
 }
+
+export function annualForecastFromWorkbook(book: XLSX.WorkBook, now = new Date()) {
+  const name = book.SheetNames.find(name => name.toUpperCase().replace(/[^A-Z0-9]/g, "") === "FORECASTWIP");
+  const sheet = name ? book.Sheets[name] : undefined;
+  if (!sheet?.["!ref"]) return [];
+  const currentYear = Number(new Intl.DateTimeFormat("en-US", {timeZone:"Asia/Jakarta",year:"numeric"}).format(now));
+  const range = XLSX.utils.decode_range(sheet["!ref"]);
+  const get = (r:number,c:number) => sheet[XLSX.utils.encode_cell({r,c})]?.v;
+  const normalize = (v:unknown) => String(v ?? "").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  const keys:Record<string,string> = {SALESVOLUME:"salesVolume", REVENUE:"revenue", PROSESPRODUKSI:"production", PROSESSPK:"spk", PROSESAPPROVAL:"approval", FINISHGOOD:"finishGood"};
+  let labelColumn=-1, firstRow=-1;
+  search: for(let r=range.s.r;r<=range.e.r;r++) for(let c=range.s.c;c<=range.e.c;c++) {
+    if(normalize(get(r,c))==="SALESVOLUME"){labelColumn=c;firstRow=r;break search}
+  }
+  if(firstRow<1) return [];
+  const value = (v:unknown):number|null => {
+    if(typeof v==="number") return Number.isFinite(v)?v:null;
+    const s=String(v??"").trim();
+    if(!s || /^rp\s*[-–—]?$/i.test(s) || /^[-–—]$/.test(s)) return null;
+    const n=Number(s.replace(/[^0-9,-]/g,"").replace(/,/g,"."));
+    return Number.isFinite(n)?n:null;
+  };
+  const years: Array<{year:number;values:Record<string,number|null>;total:number|null}> = [];
+  for(let c=labelColumn+1;c<=range.e.c;c++){
+    const match=String(get(firstRow-1,c)??"").match(/\b20\d{2}\b/);
+    if(!match || Number(match[0])<currentYear) continue;
+    const values:Record<string,number|null>={}; let last=firstRow;
+    for(let r=firstRow;r<=Math.min(firstRow+10,range.e.r);r++){
+      const key=keys[normalize(get(r,labelColumn))];
+      if(key){values[key]=value(get(r,c));last=r}
+      else if(r>firstRow) break;
+    }
+    if(!Object.values(values).some(v=>v!==null&&v!==0)) continue;
+    years.push({year:Number(match[0]),values,total:value(get(last+1,c))});
+  }
+  return years.sort((a,b)=>a.year-b.year);
+}
