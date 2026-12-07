@@ -1,5 +1,5 @@
 import { auth, signOut } from "@/auth";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, unstable_cache } from "next/cache";
 import DashboardClient, { type DashboardRow, type Forecast } from "@/app/dashboard-client";
 import SyncButton from "@/app/sync-button";
 import { GET as syncFromDrive } from "@/app/api/cron/sync/route";
@@ -21,6 +21,13 @@ async function queryAll(path: string) {
     if (page.length < 1000) return rows;
   }
 }
+const dashboardData = unstable_cache(async () => {
+  const [summary, rows] = await Promise.all([
+    query("monitor_summary?id=eq.current&select=payload"),
+    queryAll("project_rows?select=id,code,project,customer,pc,status,risk,delivery_target,payload&order=delivery_target.asc.nullslast"),
+  ]);
+  return {summary: summary[0]?.payload ?? {}, rows};
+}, ["monitor-dashboard-data-v1"], {revalidate: 60, tags:["monitor-dashboard"]});
 const admins = () => new Set((process.env.ADMIN_EMAILS || "").split(",").map(v => v.trim().toLowerCase()).filter(Boolean));
 
 export default async function Dashboard() {
@@ -33,7 +40,7 @@ export default async function Dashboard() {
     if (!result.ok) throw new Error("Sinkronisasi data gagal.");
     revalidatePath("/");
   }
-  const [summary] = await query("monitor_summary?id=eq.current&select=payload"), rows = await queryAll("project_rows?select=id,code,project,customer,pc,status,risk,delivery_target,payload&order=delivery_target.asc.nullslast"), s = summary?.payload ?? {}, now = new Date(), fmtWib = (v: unknown) => new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(new Date(String(v))).replace(/:/g, ".") + " WIB", forecasts: Forecast[] = Array.isArray(s.forecasts) ? s.forecasts.filter((item: unknown): item is Forecast => Boolean(item) && typeof item === "object" && typeof (item as Forecast).label === "string" && Number.isFinite(Number((item as Forecast).production)) && Number.isFinite(Number((item as Forecast).spk)) && Number.isFinite(Number((item as Forecast).approval))).map((item: Forecast) => ({ ...item, year: Number(item.year) })).slice(0, 6) : [];
+  const {summary:s,rows} = await dashboardData(), now = new Date(), fmtWib = (v: unknown) => new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(new Date(String(v))).replace(/:/g, ".") + " WIB", forecasts: Forecast[] = Array.isArray(s.forecasts) ? s.forecasts.filter((item: unknown): item is Forecast => Boolean(item) && typeof item === "object" && typeof (item as Forecast).label === "string" && Number.isFinite(Number((item as Forecast).production)) && Number.isFinite(Number((item as Forecast).spk)) && Number.isFinite(Number((item as Forecast).approval))).map((item: Forecast) => ({ ...item, year: Number(item.year) })).slice(0, 6) : [];
   return <main className="dashboard-main monitor-main">
     <header className="topbar dashboard-topbar">
       <div className="monitor-brand"><svg width="0" height="0" aria-hidden="true"><filter id="monitor-remove-blue" colorInterpolationFilters="sRGB"><feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  2 1 -2 0 0"/></filter></svg><img src="/simetri-banner.png" alt="Simetri – Empowering the World"/></div>

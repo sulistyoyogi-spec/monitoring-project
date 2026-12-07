@@ -1,6 +1,7 @@
 import {google}from"googleapis";
 import * as XLSX from"xlsx";
 import {forecastFromWorkbook,annualForecastFromWorkbook} from "./forecast";
+import {revalidateTag} from "next/cache";
 
 const wanted:Record<string,string>={year:"TAHUN PROYEK",code:"KODE PROYEK",project:"NAMA PROYEK",customer:"NAMA PEMESAN",panel:"NAMA PANEL",pc:"NAMA PC",pe:"NAMA PE",pa:"NAMA PA",sales:"NAMA SALES",termPayment:"TERM PAYMENT",pic:"PIC",phone:"KONTAK PIC",value:"HARGA PANEL",approvalTarget:"TARGET APPROVAL",approvalActual:"TERIMA APPROVAL",spkFinished:"SPK SELESAI",spkTarget:"TARGET SPK",fgTarget:"TARGET FG (SPK)",fgActual:"FG (REAL FG)",deliveryTarget:"TARGET KIRIM (SESUAI SPK)",deliveryActual:"REAL KIRIM"};
 const aliases:Record<string,string[]>={termPayment:["TERM PAY","TERM OF PAYMENT","TERM PEMBAYARAN","PAYMENT TERM"],pic:["NAMA PIC","PIC PROYEK"],phone:["KONTAK","NO HP PIC","NO. HP PIC","NO TELP PIC","NO. TELP PIC","NO TELEPON PIC","NOMOR HP PIC","PHONE PIC","TELEPON PIC"],spkFinished:["TANGGAL SPK SELESAI","TGL SPK SELESAI"]};
@@ -40,6 +41,7 @@ export async function GET(request:Request){
     await supabase("project_rows?id=like.panel_*",{method:"DELETE"});await supabase("project_rows?id=like.row_*",{method:"DELETE"});
     const counted=projects.filter((p:any)=>!p.payload.floorMarker),active=counted.filter((p:any)=>p.status!=="Terkirim");const summary={generatedAt:new Date().toISOString(),totalRows:counted.length,removedRows:staleIds.length,activeRows:active.length,lateRows:active.filter((p:any)=>p.risk==="Terlambat").length,attentionRows:active.filter((p:any)=>p.risk==="Perlu perhatian").length,activeValue:active.reduce((n:number,p:any)=>n+Number(p.payload.value||0),0),forecasts,annualForecasts};
     await supabase("monitor_summary?on_conflict=id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({id:"current",payload:summary})});
+    revalidateTag("monitor-dashboard");
     return Response.json(summary);
   }catch(error){console.error(error);const details=error instanceof Error?error.message:"Kesalahan tidak dikenal";return Response.json({error:"Sinkronisasi gagal",details},{status:500});}
 }
