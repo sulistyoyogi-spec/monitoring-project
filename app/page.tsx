@@ -12,22 +12,45 @@ async function query(path: string) {
   return r.json();
 }
 async function queryAll(path: string) {
-  const rows: ApiRow[] = [];
-  for (let from = 0; ; from += 1000) {
-    const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: process.env.SUPABASE_SECRET_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SECRET_KEY!}`, Range: `${from}-${from + 999}` }, cache: "no-store" });
+  const pageSize = 1000;
+  const readPage = (from:number, count = false) => unstable_cache(async () => {
+    const r = await fetch(`${process.env.SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: process.env.SUPABASE_SECRET_KEY!, Authorization: `Bearer ${process.env.SUPABASE_SECRET_KEY!}`, Range: `${from}-${from + pageSize - 1}`, ...(count ? {Prefer:"count=exact"} : {}) }, cache: "no-store" });
     if (!r.ok) throw new Error("Database dashboard tidak dapat dibaca.");
-    const page: ApiRow[] = await r.json();
-    rows.push(...page);
-    if (page.length < 1000) return rows;
+    const raw:ApiRow[] = await r.json();
+    const fields = ["floorMarker","cancellationNote","deliveryActual","fgActual","spkFinished","approvalActual","approvalTarget","value","mainComponent","pe","pa","termPayment"] as const;
+    const rows=raw.map(row => {
+      const payload=row.payload||{};
+      return {...row,payload:Object.fromEntries(fields.filter(key=>payload[key]!==undefined).map(key=>[key,payload[key]]))};
+    });
+    const countHeader = r.headers.get("content-range")?.split("/").pop();
+    return {rows,total:countHeader && /^\d+$/.test(countHeader) ? Number(countHeader) : null};
+  }, ["monitor-dashboard-page-v3",path,String(from),String(count)], {revalidate:60,tags:["monitor-dashboard"]})();
+  const first = await readPage(0,true);
+  const rows = first.rows;
+  if (first.total !== null) {
+    const total=first.total;
+    for (let from=pageSize;from<total;from+=pageSize*5) {
+      const offsets=Array.from({length:5},(_,i)=>from+i*pageSize).filter(offset=>offset<total);
+      const pages=await Promise.all(offsets.map(offset=>readPage(offset)));
+      for (const page of pages) rows.push(...page.rows);
+    }
+  } else if (rows.length === pageSize) {
+    for (let from=pageSize;;from+=pageSize) {
+      const page=await readPage(from);
+      rows.push(...page.rows);
+      if(page.rows.length<pageSize)break;
+    }
   }
+  return rows;
 }
-const dashboardData = unstable_cache(async () => {
+const dashboardSummary = unstable_cache(() => query("monitor_summary?id=eq.current&select=payload"), ["monitor-dashboard-summary-v3"], {revalidate:60,tags:["monitor-dashboard"]});
+async function dashboardData() {
   const [summary, rows] = await Promise.all([
-    query("monitor_summary?id=eq.current&select=payload"),
-    queryAll("project_rows?select=id,code,project,customer,pc,status,risk,delivery_target,payload&order=delivery_target.asc.nullslast"),
+    dashboardSummary(),
+    queryAll("project_rows?select=id,code,project,customer,pc,status,risk,delivery_target,payload&order=delivery_target.asc.nullslast,id.asc"),
   ]);
   return {summary: summary[0]?.payload ?? {}, rows};
-}, ["monitor-dashboard-data-v1"], {revalidate: 60, tags:["monitor-dashboard"]});
+}
 const admins = () => new Set((process.env.ADMIN_EMAILS || "").split(",").map(v => v.trim().toLowerCase()).filter(Boolean));
 
 export default async function Dashboard() {
