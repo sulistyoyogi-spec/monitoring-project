@@ -1,0 +1,13 @@
+const fs=require('fs'),ts=require('typescript'),vm=require('vm'),assert=require('assert/strict');
+const code=ts.transpileModule(fs.readFileSync('app/project-navigation.tsx','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText;
+const values=new Map(),storage={setItem:(k,v)=>values.set(k,v),getItem:k=>values.get(k)||null,removeItem:k=>values.delete(k)};
+let current=new URL('https://example.test/?view=dashboard'),back=0;
+const location={get href(){return current.href},get origin(){return current.origin},get pathname(){return current.pathname},get search(){return current.search}};
+const history={length:2,state:{test:true},replaceState(_s,_t,url){current=new URL(url,current)}};
+const context={exports:{},require:(name)=>name==='react/jsx-runtime'?{jsx:(type,props)=>({type,props})}:name==='next/link'?{default:'link'}:name==='next/navigation'?{useRouter:()=>({back:()=>back++})}:null,sessionStorage:storage,location,history,URL,Date};
+vm.runInNewContext(code,context);const evt={button:0,preventDefault(){this.prevented=true}};
+context.exports.ProjectLink({href:'/project/test',children:'project'}).props.onClick({...evt});
+assert.equal(current.searchParams.get('view'),'projects');
+current=new URL('https://example.test/project/test');const click={...evt};context.exports.ProjectBack({children:'back'}).props.onClick(click);assert.equal(back,1);assert.equal(click.prevented,true);
+values.set('monitor-project-return',JSON.stringify({target:'/project/test',source:'/?view=dashboard',time:Date.now()}));const other={...evt};context.exports.ProjectBack({children:'back'}).props.onClick(other);assert.equal(back,1);assert.notEqual(other.prevented,true);
+console.log('Project return navigation tests passed');
