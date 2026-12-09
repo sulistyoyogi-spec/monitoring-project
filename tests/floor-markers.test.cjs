@@ -1,0 +1,12 @@
+const assert=require('node:assert/strict'),fs=require('fs'),Module=require('module'),path=require('path'),ts=require('typescript'),XLSX=require('xlsx');
+const file=path.resolve('app/api/cron/sync/floor-markers.ts'),m=new Module(file,module);m.filename=file;m.paths=module.paths;m._compile(ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,file);
+const archive=XLSX.CFB.utils.cfb_new();
+XLSX.CFB.utils.cfb_add(archive,'xl/_rels/workbook.xml.rels',Buffer.from('<Relationships><Relationship Target="worksheets/sheet1.xml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Id="rId4"/><Relationship Id="rId5" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet5.xml"/></Relationships>'));
+XLSX.CFB.utils.cfb_add(archive,'xl/worksheets/sheet1.xml',Buffer.from('<worksheet><c r="O1944" s="1"><v>1</v></c><c s="1" r="O1945"><v>1</v></c><c r="O1946" s="0"><v>1</v></c><c r="O1947" s="2"><v>1</v></c></worksheet>'));
+XLSX.CFB.utils.cfb_add(archive,'xl/worksheets/sheet5.xml',Buffer.from('<worksheet><c r="O1946" s="1"><v>1</v></c></worksheet>'));
+const book={Workbook:{Sheets:[{name:'DATABASE',id:'rId4'}]},Directory:{sheets:['/xl/worksheets/sheet5.xml','/xl/worksheets/sheet1.xml']},Styles:{CellXf:[{fontId:0},{fontId:1},{fontId:2}],Fonts:[{}, {bold:1,color:{rgb:'000000'}}, {bold:1,color:{rgb:'FF0000'}}]}};
+const bold=m.exports.databaseFloorStyles(book,archive,'DATABASE');assert.deepEqual([...bold],[1944,1945]);
+const empty=Array(25).fill(null),data=Array(25).fill(null);data[15]=123;
+assert.equal(m.exports.isSourceFloorMarker(bold,1944,empty),true);assert.equal(m.exports.isSourceFloorMarker(bold,1945,data),false);assert.equal(m.exports.isSourceFloorMarker(bold,1946,empty),false);
+assert.throws(()=>m.exports.databaseFloorStyles({...book,Workbook:{Sheets:[{name:'DATABASE',id:'missing'}]}},archive,'DATABASE'),/relasi worksheet/);
+console.log('Floor marker tests passed');
