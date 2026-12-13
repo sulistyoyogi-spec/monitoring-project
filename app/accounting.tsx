@@ -1,0 +1,1 @@
+export default function Accounting({value}:{value:number}){return <span className="accounting"><span className="accounting-currency">Rp</span><span className="accounting-amount">{new Intl.NumberFormat('id-ID',{maximumFractionDigits:6}).format(value)}</span></span>}
