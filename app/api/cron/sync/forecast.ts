@@ -15,10 +15,10 @@ function monthHeader(value: unknown): { month: number; year?: number } | null {
   }
   const raw = String(value ?? "").trim().toLowerCase();
   if (/total|jumlah|tahunan|yearly|annual/.test(raw)) return null;
-  const match = raw.match(/\b(jan(?:uari|uary)?|feb(?:ruari|ruary)?|mar(?:et|ch)?|apr(?:il)?|mei|may|jun(?:i|e)?|jul(?:i|y)?|agu(?:stus)?|ags|aug(?:ust)?|sep(?:tember)?|okt(?:ober)?|oct(?:ober)?|nov(?:ember)?|des(?:ember)?|dec(?:ember)?)\b/i);
+  const match = raw.match(/\b(jan(?:uari|uary)?|feb(?:ruari|ruary)?|mar(?:et|ch)?|apr(?:il)?|mei|mai|may|jun(?:i|e)?|jul(?:i|y)?|agu(?:stus)?|ags|aug(?:ust)?|sep(?:tember)?|okt(?:ober)?|oct(?:ober)?|nov(?:ember)?|des(?:ember)?|dec(?:ember)?)\b/i);
   if (!match) return null;
   const prefix = match[1].slice(0, 3);
-  const month = ({ jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, may: 5, jun: 6, jul: 7, agu: 8, ags: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 } as Record<string, number>)[prefix];
+  const month = ({ jan: 1, feb: 2, mar: 3, apr: 4, mei: 5, mai: 5, may: 5, jun: 6, jul: 7, agu: 8, ags: 8, aug: 8, sep: 9, okt: 10, oct: 10, nov: 11, des: 12, dec: 12 } as Record<string, number>)[prefix];
   const year = raw.match(/\b(?:19|20)\d{2}\b/)?.[0];
   const shortYear = raw.match(/(?:^|\D)(\d{2})(?:\D|$)/)?.[1];
   return { month, year: year ? Number(year) : shortYear ? 2000 + Number(shortYear) : undefined };

@@ -39,4 +39,7 @@ assert.deepEqual(historic.map(x => x.label), ["OKT 2026", "NOV 2026", "DES 2026"
 const missing = forecastFromWorkbook(workbook(["Okt", "Nov", "Des", "", "Jan", "Feb", "Mar"]), now);
 assert.equal(missing.length, 6);
 assert.equal(new Set(missing.map(x => x.label)).size, 6);
+const mai = forecastFromWorkbook(workbook(["Desember 2026", "Januari 2027", "Februari 2027", "Maret 2027", "April 2027", "MAI 2027"]), new Date("2026-12-14T04:00:00Z"));
+assert.deepEqual(mai.map(x => x.label), ["DES 2026", "JAN 2027", "FEB 2027", "MAR 2027", "APR 2027", "MEI 2027"]);
+assert.equal(mai[5].production, 606);
 console.log("Forecast tests passed");
