@@ -1,5 +1,7 @@
 import * as XLSX from "xlsx";
 import {posix} from "node:path";
+import {createHash} from "node:crypto";
+import verifiedFloorMarkers from "./verified-floor-markers.json";
 
 type Styles={CellXf?:Array<{fontId?:number}>;Fonts?:Array<{bold?:boolean|number;color?:{rgb?:string;theme?:number;indexed?:number;tint?:number;auto?:boolean}}>};
 const attribute=(tag:string,name:string)=>tag.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*["']([^"']*)["']`))?.[1];
@@ -42,4 +44,13 @@ export function databaseFloorStyles(book:XLSX.WorkBook,archive:ReturnType<typeof
 
 export function isSourceFloorMarker(boldRows:Set<number>,rowNumber:number,cells:unknown[]){
   return boldRows.has(rowNumber)&&cells.slice(15).every(value=>value===null||value===undefined||String(value).trim()==="");
+}
+
+// Preserve only identities verified in an earlier bold-and-empty source; do not infer from names.
+const verifiedMarkers=new Set(verifiedFloorMarkers);
+export function isPreviouslyVerifiedFloorMarker(cells:unknown[]){
+  const normalize=(v:unknown)=>String(v??"").trim().replace(/\s+/g," ").toUpperCase();
+  const identity=[cells[2],cells[13],cells[14]].map(normalize);
+  if(identity.some(part=>!part)||cells.slice(15,21).some(v=>v!==null&&v!==undefined&&String(v).trim()!==""))return false;
+  return verifiedMarkers.has(createHash("sha256").update(JSON.stringify(identity)).digest("hex"));
 }
