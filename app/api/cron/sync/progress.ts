@@ -6,7 +6,8 @@ function data(book:XLSX.WorkBook,name:string){const sheet=book.Sheets[name];retu
 const months=['JANUARI','FEBRUARI','MARET','APRIL','MEI','JUNI','JULI','AGUSTUS','SEPTEMBER','OKTOBER','NOVEMBER','DESEMBER'];
 export function progressFromWorkbook(book:XLSX.WorkBook):ProgressData {
  const table=(name:string,width:number)=>data(book,name).slice(1).filter(r=>typeof r[0]==='number'&&r[1]).map(r=>Array.from({length:width},(_,i)=>val(r[i])));
- const approval=table('APPROVAL',7),spk=table('SPK',6),ready=table('PANEL SIAP KIRIM',9);
+ const approvalSource=data(book,'APPROVAL'), noteColumn=(approvalSource[0]||[]).findIndex(cell=>String(cell??'').trim().toUpperCase()==='KETERANGAN');
+ const approval=approvalSource.slice(1).filter(r=>typeof r[0]==='number'&&r[1]).map(r=>[...Array.from({length:7},(_,i)=>val(r[i])),noteColumn<0?null:val(r[noteColumn])]),spk=table('SPK',6),ready=table('PANEL SIAP KIRIM',9);
  const dateCell=(v:Cell)=>typeof v==='number'?new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(1899,11,30)+Math.floor(v)*86400000)):v;
  approval.forEach(r=>{r[5]=dateCell(r[5]);r[6]=dateCell(r[6])});spk.forEach(r=>{r[3]=dateCell(r[3])});ready.forEach(r=>{r[8]=dateCell(r[8])});
  const source=data(book,'PROJECT DELIVERED'),delivered:ProgressData['delivered']=[];let year=0,current:ProgressData['delivered'][number]|undefined,hasWeek=false;
