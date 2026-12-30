@@ -43,7 +43,7 @@ async function queryAll(path: string) {
   }
   return rows;
 }
-const dashboardSummary = unstable_cache(() => query("monitor_summary?id=eq.current&select=payload"), ["monitor-dashboard-summary-v3"], {revalidate:60,tags:["monitor-dashboard"]});
+const dashboardSummary = () => query("monitor_summary?id=eq.current&select=payload");
 async function dashboardData() {
   const [summary, rows] = await Promise.all([
     dashboardSummary(),
